@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /api/
+Disallow: /print/
+Disallow: /resumes/
+Disallow: /profile
+Disallow: /settings
+Allow: /

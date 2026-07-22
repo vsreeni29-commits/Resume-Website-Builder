@@ -1,0 +1,441 @@
+// CompactCV data model.
+//
+// Design notes (see docs/adr/0002-data-model.md):
+// - MasterProfile holds canonical career facts. Resume holds selection +
+//   presentation only. ResumeVersion holds immutable snapshots.
+// - Every repeatable profile section is its own table with a uniform shape:
+//   stable UUID id, explicit sortOrder, hidden flag, optimistic-concurrency
+//   version, timestamps, and a `data` JSON payload that is validated by a
+//   section-specific Zod schema at the API boundary ("typed at the edge").
+// - Resume-level configuration (section order/visibility, item selections,
+//   per-resume wording overrides, theme) lives in JSON columns on Resume so a
+//   single row version guards the whole resume against lost updates.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  passwordHash    String?
+  name            String
+  isGuest         Boolean   @default(false)
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions           Session[]
+  verificationTokens VerificationToken[]
+  profile            MasterProfile?
+  resumes            Resume[]
+  exportJobs         ExportJob[]
+  auditEvents        AuditEvent[]
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  purpose   String // "email_verify" | "password_reset"
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model MasterProfile {
+  id      String @id @default(uuid())
+  userId  String @unique
+  version Int    @default(1)
+
+  // ContactInformation: name, headline, email, phones, location, links,
+  // work authorization, preferences. Sensitive fields excluded by default.
+  contact Json @default("{}")
+
+  // ProfessionalSummary defaults: headline, summary, objective,
+  // valueProposition, yearsOfExperience, primaryDomain, targetRoles, etc.
+  summary Json @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  summaryVariants  SummaryVariant[]
+  experiences      WorkExperience[]
+  projects         Project[]
+  educations       Education[]
+  skillCategories  SkillCategory[]
+  certifications   Certification[]
+  awards           Award[]
+  publications     Publication[]
+  patents          Patent[]
+  volunteering     VolunteerExperience[]
+  languages        Language[]
+  courses          Course[]
+  memberships      Membership[]
+  careerBreaks     CareerBreak[]
+  customSections   CustomSection[]
+  resumes          Resume[]
+}
+
+// ---------------------------------------------------------------------------
+// Repeatable profile sections. Uniform shape; `data` is validated per-section
+// with Zod (see src/lib/schemas/sections.ts).
+// ---------------------------------------------------------------------------
+
+model SummaryVariant {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model WorkExperience {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  // Employer, title, dates, location, achievements[] (each achievement bullet
+  // has a stable id, text, metric, technologies, tags, importance, hidden).
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model Project {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model Education {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model SkillCategory {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  // { name, skills: [{ id, name, proficiency?, yearsOfExperience?, lastUsed?, certification?, relevance? }] }
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model Certification {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model Award {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model Publication {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model Patent {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model VolunteerExperience {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model Language {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model Course {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model Membership {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model CareerBreak {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+model CustomSection {
+  id        String   @id @default(uuid())
+  profileId String
+  sortOrder Int      @default(0)
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  // { title, items: [{ id, title, subtitle?, date?, description?, url?, hidden }] }
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+}
+
+// ---------------------------------------------------------------------------
+// Resumes
+// ---------------------------------------------------------------------------
+
+model Resume {
+  id        String @id @default(uuid())
+  userId    String
+  profileId String
+  version   Int    @default(1)
+
+  name       String
+  targetRole String @default("")
+  region     String @default("international") // informs defaults/sensitive fields
+  templateId String @default("ats-classic")
+  pageSize   String @default("A4") // "A4" | "LETTER"
+  density    String @default("comfortable") // "comfortable" | "compact" | "ultra"
+  pageLimit  Int    @default(1)
+  status     String @default("active") // "active" | "archived"
+
+  // ResumeSectionConfiguration[]: [{ key, visible, sortOrder, customTitle? }]
+  sections Json @default("[]")
+
+  // ResumeItemSelection: { [sectionKey]: { [itemId]: { included, sortOrder } } }
+  selections Json @default("{}")
+
+  // ResumeContentOverride: { [itemId]: { [field]: string } } — resume-specific
+  // wording that never touches the master profile.
+  overrides Json @default("{}")
+
+  // ResumeTheme: accent colour, font family/scale, margins, line spacing,
+  // date style, bullet style, header arrangement.
+  theme Json @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile MasterProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  versions        ResumeVersion[]
+  jobDescriptions JobDescription[]
+  exportJobs      ExportJob[]
+
+  @@index([userId])
+}
+
+model ResumeVersion {
+  id        String   @id @default(uuid())
+  resumeId  String
+  label     String
+  // Immutable snapshot: resume settings + fully composed content at save time.
+  snapshot  Json
+  createdAt DateTime @default(now())
+
+  resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@index([resumeId, createdAt])
+}
+
+model JobDescription {
+  id        String   @id @default(uuid())
+  resumeId  String
+  title     String   @default("")
+  rawText   String
+  analysis  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@index([resumeId])
+}
+
+model ExportJob {
+  id          String    @id @default(uuid())
+  userId      String
+  resumeId    String?
+  status      String    @default("pending") // "pending" | "completed" | "failed"
+  fileName    String?
+  pageCount   Int?
+  error       String?
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume Resume? @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+model AuditEvent {
+  id         String   @id @default(uuid())
+  userId     String
+  action     String
+  entityType String?
+  entityId   String?
+  // Metadata never contains resume body text, PII values or job descriptions —
+  // only ids, counts and enum-like values.
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
