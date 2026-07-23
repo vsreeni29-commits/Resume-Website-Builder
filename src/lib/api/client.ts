@@ -13,11 +13,19 @@ export class ClientApiError extends Error {
   }
 }
 
-/** Thin fetch wrapper: JSON in/out, normalized structured errors. */
+/**
+ * Thin fetch wrapper: JSON in/out, normalized structured errors. In the
+ * static GitHub Pages edition every call is served by the in-browser
+ * localStorage backend instead of the network.
+ */
 export async function api<T>(
   path: string,
   options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
+  if (process.env.NEXT_PUBLIC_STATIC_MODE === "1") {
+    const { localApi } = await import("@/lib/local/local-api");
+    return localApi<T>(path, options);
+  }
   const res = await fetch(path, {
     method: options.method ?? "GET",
     headers: options.body !== undefined ? { "Content-Type": "application/json" } : undefined,

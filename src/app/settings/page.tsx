@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { AppHeader, useCurrentUser } from "@/components/layout/AppHeader";
 import { Button, Card, Dialog, Input, Textarea, useToast } from "@/components/ui";
+import { IS_STATIC } from "@/lib/nav";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -22,12 +23,18 @@ export default function SettingsPage() {
   }
 
   const exportData = async () => {
-    const res = await fetch("/api/account/export");
-    if (!res.ok) {
-      toast("Export failed", "error");
-      return;
+    let blob: Blob;
+    if (IS_STATIC) {
+      const { localExportPayload } = await import("@/lib/local/local-api");
+      blob = new Blob([JSON.stringify(localExportPayload(), null, 2)], { type: "application/json" });
+    } else {
+      const res = await fetch("/api/account/export");
+      if (!res.ok) {
+        toast("Export failed", "error");
+        return;
+      }
+      blob = await res.blob();
     }
-    const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

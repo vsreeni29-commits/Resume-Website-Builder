@@ -8,6 +8,7 @@ import type { FullProfile, ResumeConfig } from "@/lib/engine/types";
 import type { TemplateId } from "@/lib/schemas/resume";
 import { TEMPLATE_LIST } from "@/lib/templates/meta";
 import { useCurrentUser } from "@/components/layout/AppHeader";
+import { resumeHref } from "@/lib/nav";
 import { Button, Field, Input, Select, Textarea, cx, useToast } from "@/components/ui";
 
 const STEPS = ["About you", "Your target", "Summary", "First experience", "Skills", "Done"] as const;
@@ -160,7 +161,7 @@ export default function OnboardingPage() {
           region: target.region,
         },
       });
-      router.push(`/resumes/${res.resume.id}`);
+      router.push(resumeHref(res.resume.id));
     } catch {
       toast("Could not create the resume", "error");
       setBusy(false);

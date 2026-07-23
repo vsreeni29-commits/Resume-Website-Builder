@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api } from "@/lib/api/client";
 import type { PreflightResult } from "@/lib/pdf/preflight";
 import { Badge, Button, Dialog, Skeleton, cx, useToast } from "@/components/ui";
+import { IS_STATIC, printHref } from "@/lib/nav";
 
 /**
  * PDF export dialog: runs the preflight check, explains any blockers or
@@ -29,6 +30,13 @@ export function ExportDialog({
   });
 
   const download = async () => {
+    if (IS_STATIC) {
+      // Static edition: Chromium's own print dialog produces the same
+      // selectable-text PDF the server renderer would.
+      window.open(printHref(resumeId), "_blank");
+      onClose();
+      return;
+    }
     setDownloading(true);
     try {
       const res = await fetch(`/api/resumes/${resumeId}/export`, { method: "POST" });
@@ -70,6 +78,7 @@ export function ExportDialog({
               <p className="text-xs text-ink-500">
                 {data.estimatedPages} page{data.estimatedPages !== 1 ? "s" : ""} · selectable text ·
                 embedded fonts · working links
+                {IS_STATIC && " · via your browser's Save-as-PDF"}
               </p>
             </div>
             <Badge tone={data.ok ? (data.issues.length ? "amber" : "green") : "red"}>
@@ -99,7 +108,7 @@ export function ExportDialog({
               Cancel
             </Button>
             <Button onClick={download} loading={downloading} disabled={!data.ok}>
-              {data.ok ? "Download PDF" : "Fix errors to export"}
+              {!data.ok ? "Fix errors to export" : IS_STATIC ? "Open print view" : "Download PDF"}
             </Button>
           </div>
         </div>

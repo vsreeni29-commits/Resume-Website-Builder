@@ -136,6 +136,15 @@ AUTH_SECRET=$(openssl rand -hex 32) docker compose up --build
 with the env vars above, a managed PostgreSQL, TLS at the edge, and Chromium
 available per "PDF runtime requirements".
 
+## Static edition (free GitHub Pages hosting)
+
+The same codebase also builds a **local-only static edition**: your data stays
+in the browser (localStorage with JSON backup), analysis runs client-side and
+PDFs come from the browser's own Save-as-PDF — no server or database at all.
+`npm run build:static` produces `out/`; `.github/workflows/deploy-pages.yml`
+publishes it to GitHub Pages (enable Settings → Pages → Source: GitHub
+Actions). Details and trade-offs: [`docs/STATIC-EDITION.md`](docs/STATIC-EDITION.md).
+
 ## Android app (Trusted Web Activity)
 
 CompactCV is installable as a PWA out of the box (manifest, maskable icons,

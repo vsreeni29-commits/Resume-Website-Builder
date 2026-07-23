@@ -12,6 +12,7 @@ import { approximateMeasurer } from "@/lib/engine/measure";
 import { TEMPLATES, TEMPLATE_LIST } from "@/lib/templates/meta";
 import type { TemplateId } from "@/lib/schemas/resume";
 import { AppHeader, useCurrentUser } from "@/components/layout/AppHeader";
+import { IS_STATIC, printHref, resumeHref } from "@/lib/nav";
 import {
   Badge,
   Button,
@@ -90,6 +91,11 @@ function DashboardInner() {
   });
 
   const download = async (resume: ResumeConfig) => {
+    if (IS_STATIC) {
+      // Static edition: the browser's print dialog is the PDF engine.
+      window.open(printHref(resume.id), "_blank");
+      return;
+    }
     toast("Preparing PDF…", "info");
     const res = await fetch(`/api/resumes/${resume.id}/export`, { method: "POST" });
     if (!res.ok) {
@@ -183,7 +189,7 @@ function DashboardInner() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <Link
-                      href={`/resumes/${resume.id}`}
+                      href={resumeHref(resume.id)}
                       className="block truncate text-base font-semibold text-ink-900 hover:text-accent-700"
                     >
                       {resume.name}
@@ -206,12 +212,12 @@ function DashboardInner() {
                   Updated {resume.updatedAt ? new Date(resume.updatedAt).toLocaleDateString() : "—"}
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-ink-100 pt-3">
-                  <Link href={`/resumes/${resume.id}`}>
+                  <Link href={resumeHref(resume.id)}>
                     <Button size="sm" variant="secondary">
                       Edit
                     </Button>
                   </Link>
-                  <Link href={`/print/resume/${resume.id}`} target="_blank">
+                  <Link href={printHref(resume.id)} target="_blank">
                     <Button size="sm" variant="ghost">
                       Preview
                     </Button>

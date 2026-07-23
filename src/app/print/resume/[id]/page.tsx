@@ -4,7 +4,7 @@ import { getSessionUser } from "@/lib/auth/session";
 import { verifyPrintToken } from "@/lib/pdf/print-token";
 import { getFullProfile } from "@/lib/profile/service";
 import { toResumeConfig } from "@/lib/resume/service";
-import { PrintClient } from "./print-client";
+import { PrintClient } from "@/components/resume/PrintClient";
 
 export const dynamic = "force-dynamic";
 

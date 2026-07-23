@@ -25,3 +25,5 @@ test-results/
 .DS_Store
 *.pem
 tsconfig.tsbuildinfo
+.static-excluded/
+out/
