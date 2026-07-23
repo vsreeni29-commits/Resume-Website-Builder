@@ -12,7 +12,7 @@
  * Output: out/  (upload to any static host; workflow: deploy-pages.yml)
  */
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const root = process.cwd();
@@ -61,6 +61,19 @@ try {
   });
   // GitHub Pages runs Jekyll by default, which drops _next/*.
   writeFileSync(path.join(root, "out", ".nojekyll"), "");
+
+  // The manifest is a static file (public/manifest.webmanifest) with root
+  // paths; inject the basePath into its internal URLs so PWA/TWA installers
+  // resolve icons and start_url correctly under the Pages sub-path.
+  if (basePath) {
+    const manifestPath = path.join(root, "out", "manifest.webmanifest");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    manifest.id = `${basePath}/`;
+    manifest.start_url = `${basePath}/`;
+    manifest.scope = `${basePath}/`;
+    manifest.icons = manifest.icons.map((icon) => ({ ...icon, src: `${basePath}${icon.src}` }));
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+  }
   console.log(`\nStatic edition built to out/ (basePath: "${basePath || "/"}")`);
 } finally {
   restoreDirs();
