@@ -136,6 +136,15 @@ AUTH_SECRET=$(openssl rand -hex 32) docker compose up --build
 with the env vars above, a managed PostgreSQL, TLS at the edge, and Chromium
 available per "PDF runtime requirements".
 
+## Android app (Trusted Web Activity)
+
+CompactCV is installable as a PWA out of the box (manifest, maskable icons,
+offline service worker), and ships TWA support for a real Play-Store APK:
+the `/.well-known/assetlinks.json` endpoint (configured via
+`ANDROID_PACKAGE_NAME` / `ANDROID_CERT_SHA256`) plus a Bubblewrap config
+template in `android/`. The APK is generated **after** the website is deployed
+— full step-by-step guide: [`docs/ANDROID-TWA.md`](docs/ANDROID-TWA.md).
+
 ## Known limitations
 
 - Preview↔PDF parity relies on metrics-stable system font stacks; exotic

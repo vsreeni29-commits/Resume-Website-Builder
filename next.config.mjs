@@ -2,6 +2,10 @@
 const nextConfig = {
   // playwright-core is only used server-side for PDF rendering.
   serverExternalPackages: ["playwright-core", "bcryptjs"],
+  rewrites: async () => [
+    // Digital Asset Links for the Android TWA (docs/ANDROID-TWA.md).
+    { source: "/.well-known/assetlinks.json", destination: "/api/assetlinks" },
+  ],
   headers: async () => [
     {
       source: "/(.*)",
